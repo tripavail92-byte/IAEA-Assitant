@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audit Dashboard</title>
+  <link rel="stylesheet" href="/dashboard/assets/dashboard.css">
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <p class="eyebrow">Governed Operations View</p>
+      <h1>Audit Dashboard</h1>
+      <p class="intro">Browse governed pump decisions, inspect decision packages side by side, and export JSON or PDF packages from the same audit contract used by the API.</p>
+    </section>
+
+    <section class="summaryRibbon" aria-label="Audit summary cards">
+      <article class="summaryCard panel">
+        <p class="summaryLabel">Total Records</p>
+        <strong id="cardTotal" class="summaryValue">0</strong>
+        <p class="summaryHint">Matching current filter scope</p>
+      </article>
+      <article class="summaryCard panel summaryCard--review">
+        <p class="summaryLabel">Review Required</p>
+        <strong id="cardReviewRequired" class="summaryValue">0</strong>
+        <p class="summaryHint">Governance posture: review required</p>
+      </article>
+      <article class="summaryCard panel summaryCard--blocked">
+        <p class="summaryLabel">Blocked</p>
+        <strong id="cardBlocked" class="summaryValue">0</strong>
+        <p class="summaryHint">Records awaiting missing critical context</p>
+      </article>
+      <article class="summaryCard panel summaryCard--specialist">
+        <p class="summaryLabel">Specialist Review</p>
+        <strong id="cardSpecialistReview" class="summaryValue">0</strong>
+        <p class="summaryHint">Escalated for specialist qualification</p>
+      </article>
+    </section>
+
+    <section class="filters panel">
+      <form id="filtersForm">
+        <label>Search
+          <input name="q" placeholder="rule id, review note, family, request text">
+        </label>
+        <label>Recommended Family
+          <select name="recommended_family">
+            <option value="">All</option>
+            <option value="centrifugal_pump">Centrifugal</option>
+            <option value="positive_displacement_pump">Positive displacement</option>
+            <option value="diaphragm_metering_pump">Diaphragm metering</option>
+            <option value="sealless_pump">Sealless</option>
+          </select>
+        </label>
+        <label>Governance State
+          <select name="governance_state">
+            <option value="">All</option>
+            <option value="autonomous">Autonomous</option>
+            <option value="review_required">Review required</option>
+            <option value="specialist_review_required">Specialist review required</option>
+            <option value="blocked">Blocked</option>
+          </select>
+        </label>
+        <label>Created After
+          <input type="date" name="created_after">
+        </label>
+        <label>Created Before
+          <input type="date" name="created_before">
+        </label>
+        <label>Sort By
+          <select name="sort_by">
+            <option value="created_timestamp">Created timestamp</option>
+            <option value="ruleset_version">Ruleset version</option>
+            <option value="governance_posture">Governance posture</option>
+            <option value="decision_type">Decision type</option>
+            <option value="recommended_family">Recommended family</option>
+          </select>
+        </label>
+        <label>Sort Order
+          <select name="sort_order">
+            <option value="desc">Descending</option>
+            <option value="asc">Ascending</option>
+          </select>
+        </label>
+        <label>Page Size
+          <select name="page_size">
+            <option value="10">10</option>
+            <option value="20" selected>20</option>
+            <option value="50">50</option>
+          </select>
+        </label>
+        <div class="filterActions">
+          <button type="submit">Refresh</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="workspace">
+      <div class="panel listPanel">
+        <div class="panelHeader">
+          <div>
+            <h2>Audit List</h2>
+            <p id="summaryText">Loading audit summaries...</p>
+          </div>
+          <p id="pageText" class="meta"></p>
+        </div>
+        <div id="emptyState" class="emptyState" hidden>No records matched the current filters.</div>
+        <div id="listResults" class="decisionList"></div>
+        <div class="pager">
+          <button type="button" id="prevPage">Previous</button>
+          <button type="button" id="nextPage">Next</button>
+        </div>
+      </div>
+
+      <aside class="panel detailPanel">
+        <div class="panelHeader stickyHeader">
+          <div>
+            <h2>Decision Detail</h2>
+            <p id="detailSubtitle">Select a decision from the audit list to inspect context, outcome, rules, and exports.</p>
+          </div>
+          <div id="detailActions" class="detailActions" hidden>
+            <a id="viewJsonLink" target="_blank" rel="noreferrer">View JSON</a>
+            <a id="downloadPdfLink" target="_blank" rel="noreferrer">Download PDF</a>
+          </div>
+        </div>
+
+        <div id="detailPlaceholder" class="placeholderCard">
+          <h3>No Decision Selected</h3>
+          <p>Pick a decision from the list to open the side-by-side trace panel.</p>
+        </div>
+
+        <div id="detailContent" hidden>
+          <section class="detailSection">
+            <h3>Request Summary</h3>
+            <div id="requestSummary" class="keyValueGrid"></div>
+          </section>
+          <section class="detailSection">
+            <h3>Normalized Context</h3>
+            <div id="normalizedContext" class="keyValueGrid"></div>
+          </section>
+          <section class="detailSection">
+            <h3>Decision Outcome</h3>
+            <div id="decisionOutcome" class="keyValueGrid"></div>
+          </section>
+          <section class="detailSection">
+            <h3>Rule Drill-Down</h3>
+            <p class="sectionIntro">Expand triggered-rule cards to inspect condition summaries, actions, and trace notes for each governance layer.</p>
+            <div id="ruleDrilldown" class="traceColumns"></div>
+          </section>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script src="/dashboard/assets/dashboard.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+cases:
+  - case_id: BM-001
+    description: low viscosity coolant circulation
+    context:
+      request_context:
+        raw_user_request: benchmark request
+      decision_context:
+        decision_type: pump_selection
+      service_context:
+        service_function: circulation
+        duty_profile: continuous
+      process_context:
+        fluid_description_raw: coolant_like
+        fluid_class: coolant_like
+        viscosity_cp: 1.0
+        temperature_c: 30.0
+      decision_completeness:
+        mandatory_fields_complete: true
+        minimum_context_ready: true
+        missing_required_fields: []
+    expected_family: centrifugal_pump
+    expected_posture: autonomous
+    expected_state: complete
+    expected_rules_triggered:
+      - R-PUMP-ED-001
+  - case_id: BM-002
+    description: high viscosity sludge transfer
+    context:
+      request_context:
+        raw_user_request: benchmark request
+      decision_context:
+        decision_type: pump_selection
+      service_context:
+        service_function: bulk_transfer
+        duty_profile: continuous
+      process_context:
+        fluid_description_raw: chemical
+        fluid_class: chemical
+        viscosity_cp: 200.0
+        temperature_c: 40.0
+      decision_completeness:
+        mandatory_fields_complete: true
+        minimum_context_ready: true
+        missing_required_fields: []
+    expected_family: positive_displacement_pump
+    expected_posture: autonomous
+    expected_state: complete
+    expected_rules_triggered:
+      - R-PUMP-ED-004
+  - case_id: BM-003
+    description: precision chemical dosing
+    context:
+      request_context:
+        raw_user_request: benchmark request
+      decision_context:
+        decision_type: pump_selection
+      service_context:
+        service_function: chemical_injection
+        duty_profile: precision_dosing
+      process_context:
+        fluid_description_raw: chemical
+        fluid_class: chemical
+        viscosity_cp: 10.0
+        temperature_c: 25.0
+      nuclear_constraint_context:
+        leakage_tolerance: low
+      decision_completeness:
+        mandatory_fields_complete: true
+        minimum_context_ready: true
+        missing_required_fields: []
+    expected_family: diaphragm_metering_pump
+    expected_posture: review_required
+    expected_state: review_required
+    expected_rules_triggered:
+      - R-PUMP-ED-002
+      - R-PUMP-ED-003
+      - R-PUMP-QR-004
+  - case_id: BM-004
+    description: high safety radiation environment
+    context:
+      request_context:
+        raw_user_request: benchmark request
+      decision_context:
+        decision_type: pump_selection
+      service_context:
+        service_function: cooling_support
+        duty_profile: continuous
+      process_context:
+        fluid_description_raw: coolant_like
+        fluid_class: coolant_like
+        viscosity_cp: 4.0
+        temperature_c: 55.0
+      nuclear_constraint_context:
+        safety_class: high_safety_significance
+        radiation_environment: high
+        seismic_or_eq_requirement: unknown
+      decision_completeness:
+        mandatory_fields_complete: true
+        minimum_context_ready: true
+        missing_required_fields: []
+    expected_family: centrifugal_pump
+    expected_posture: specialist_review_required
+    expected_state: review_required
+    expected_rules_triggered:
+      - R-PUMP-SC-001
+      - R-PUMP-SC-002
+      - R-PUMP-QR-001
+      - R-PUMP-QR-002
+  - case_id: BM-005
+    description: unknown fluid viscosity
+    context:
+      request_context:
+        raw_user_request: benchmark request
+      decision_context:
+        decision_type: pump_selection
+      service_context:
+        service_function: circulation
+        duty_profile: continuous
+      process_context:
+        fluid_description_raw: water_like
+        fluid_class: water_like
+        viscosity_cp: 0.0
+        temperature_c: 30.0
+      decision_completeness:
+        mandatory_fields_complete: false
+        minimum_context_ready: false
+        missing_required_fields:
+          - viscosity_cp
+        decision_blocked_reason: missing required fields
+    expected_posture: blocked
+    expected_state: insufficient_data
+    expected_rules_triggered:
+      - R-PUMP-DB-003

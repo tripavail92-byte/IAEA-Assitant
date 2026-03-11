@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audit Dashboard</title>
+  <style>
+    :root {
+      --bg: #f4f0e8;
+      --panel: #fffaf1;
+      --ink: #1f2a30;
+      --muted: #5a6b72;
+      --accent: #bf5b04;
+      --line: #d8cfc2;
+    }
+    body {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      background: radial-gradient(circle at top left, #fff7ea 0, var(--bg) 45%, #e7dfd0 100%);
+      color: var(--ink);
+    }
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 2.4rem;
+    }
+    p {
+      color: var(--muted);
+      max-width: 68ch;
+    }
+    .panel {
+      background: color-mix(in srgb, var(--panel) 92%, white 8%);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 16px 40px rgba(31, 42, 48, 0.08);
+    }
+    form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin: 24px 0;
+    }
+    label {
+      display: grid;
+      gap: 6px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    input, select, button {
+      font: inherit;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      padding: 10px 12px;
+      background: white;
+      color: var(--ink);
+    }
+    button {
+      align-self: end;
+      background: var(--accent);
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-top: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .pager {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+      margin-top: 16px;
+    }
+    .empty {
+      padding: 24px 0 8px;
+      color: var(--muted);
+    }
+    .actions a {
+      color: var(--accent);
+      text-decoration: none;
+      margin-right: 12px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Audit Dashboard</h1>
+    <p>Browse governed pump decisions using the live audit summary API. Filters, sorting, search, and export all use the same backend contract as the REST interface.</p>
+
+    <form id="filters" class="panel">
+      <label>Search
+        <input name="q" placeholder="rule id, review note, family, request text">
+      </label>
+      <label>Recommended Family
+        <select name="recommended_family">
+          <option value="">All</option>
+          <option value="centrifugal_pump">Centrifugal</option>
+          <option value="positive_displacement_pump">Positive displacement</option>
+          <option value="diaphragm_metering_pump">Diaphragm metering</option>
+          <option value="sealless_pump">Sealless</option>
+        </select>
+      </label>
+      <label>Governance State
+        <select name="governance_state">
+          <option value="">All</option>
+          <option value="autonomous">Autonomous</option>
+          <option value="review_required">Review required</option>
+          <option value="specialist_review_required">Specialist review required</option>
+          <option value="blocked">Blocked</option>
+        </select>
+      </label>
+      <label>Created After
+        <input type="date" name="created_after">
+      </label>
+      <label>Created Before
+        <input type="date" name="created_before">
+      </label>
+      <label>Sort By
+        <select name="sort_by">
+          <option value="created_timestamp">Created timestamp</option>
+          <option value="ruleset_version">Ruleset version</option>
+          <option value="governance_posture">Governance posture</option>
+          <option value="decision_type">Decision type</option>
+          <option value="recommended_family">Recommended family</option>
+        </select>
+      </label>
+      <label>Sort Order
+        <select name="sort_order">
+          <option value="desc">Descending</option>
+          <option value="asc">Ascending</option>
+        </select>
+      </label>
+      <label>Page Size
+        <select name="page_size">
+          <option value="10">10</option>
+          <option value="20" selected>20</option>
+          <option value="50">50</option>
+        </select>
+      </label>
+      <button type="submit">Refresh</button>
+    </form>
+
+    <section class="panel">
+      <div class="meta">
+        <div id="summary">Loading audit summaries...</div>
+        <div id="pageLabel"></div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Decision</th>
+            <th>Family</th>
+            <th>Posture</th>
+            <th>State</th>
+            <th>Ruleset</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="results"></tbody>
+      </table>
+      <div id="emptyState" class="empty" hidden>No records matched the current filters.</div>
+      <div class="pager">
+        <button type="button" id="prevPage">Previous</button>
+        <button type="button" id="nextPage">Next</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById('filters');
+    const results = document.getElementById('results');
+    const summary = document.getElementById('summary');
+    const pageLabel = document.getElementById('pageLabel');
+    const emptyState = document.getElementById('emptyState');
+    const prevPage = document.getElementById('prevPage');
+    const nextPage = document.getElementById('nextPage');
+    let currentPage = 1;
+    let totalPages = 0;
+
+    async function loadPage(page) {
+      const params = new URLSearchParams();
+      const data = new FormData(form);
+      for (const [key, value] of data.entries()) {
+        if (value) {
+          params.set(key, value);
+        }
+      }
+      params.set('page', String(page));
+
+      const response = await fetch(`/audit?${params.toString()}`);
+      const payload = await response.json();
+      currentPage = payload.page;
+      totalPages = payload.total_pages;
+      render(payload);
+    }
+
+    function render(payload) {
+      summary.textContent = `${payload.total_count} audit records`;
+      pageLabel.textContent = payload.total_pages ? `Page ${payload.page} of ${payload.total_pages}` : 'No pages';
+      prevPage.disabled = payload.page <= 1;
+      nextPage.disabled = payload.page >= payload.total_pages;
+      results.innerHTML = '';
+
+      if (!payload.items.length) {
+        emptyState.hidden = false;
+        return;
+      }
+      emptyState.hidden = true;
+
+      for (const item of payload.items) {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${item.decision_id}</td>
+          <td>${item.recommended_family ?? 'none'}</td>
+          <td>${item.governance_posture}</td>
+          <td>${item.decision_state}</td>
+          <td>${item.ruleset_version}</td>
+          <td>${new Date(item.created_timestamp).toLocaleString()}</td>
+          <td class="actions">
+            <a href="/audit/${item.decision_id}" target="_blank" rel="noreferrer">View</a>
+            <a href="/audit/${item.decision_id}/export?download=true" target="_blank" rel="noreferrer">JSON</a>
+            <a href="/audit/${item.decision_id}/export?format=pdf&download=true" target="_blank" rel="noreferrer">PDF</a>
+          </td>
+        `;
+        results.appendChild(row);
+      }
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      await loadPage(1);
+    });
+    prevPage.addEventListener('click', async () => {
+      if (currentPage > 1) {
+        await loadPage(currentPage - 1);
+      }
+    });
+    nextPage.addEventListener('click', async () => {
+      if (currentPage < totalPages) {
+        await loadPage(currentPage + 1);
+      }
+    });
+
+    loadPage(1);
+  </script>
+</body>
+</html>

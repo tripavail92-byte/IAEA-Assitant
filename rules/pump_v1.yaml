@@ -1,0 +1,478 @@
+ruleset_name: pump_rule_library_v1
+ruleset_version: 1.0.0
+supported_families:
+  - centrifugal_pump
+  - positive_displacement_pump
+  - diaphragm_metering_pump
+  - sealless_pump
+rules:
+  - rule_id: R-PUMP-DB-001
+    rule_version: 1.0.0
+    rule_name: Pump object class required
+    rule_layer: design_basis
+    rule_type: hard_requirement
+    rule_source: platform_v1_scope_definition
+    evidence_reference: none
+    applicability_scope: [all v1 requests]
+    condition_summary: [object_class != pump]
+    action_summary: [mark outside known envelope, add out_of_scope_object_class escalation]
+    conditions_all:
+      - path: decision_context.object_class
+        operator: neq
+        value: pump
+    effects:
+      - kind: set_flag
+        target: outside_known_envelope
+        value: true
+      - kind: append_warning
+        value: unsupported_object_class_scope
+    priority: critical
+    rationale_text: V1 supports only pump-family decisions.
+    trace_text: V1 scope restricted to pump object class; request moved outside known envelope.
+    status: approved
+  - rule_id: R-PUMP-DB-002
+    rule_version: 1.0.0
+    rule_name: Supported decision types only
+    rule_layer: design_basis
+    rule_type: hard_requirement
+    rule_source: platform_v1_scope_definition
+    evidence_reference: none
+    applicability_scope: [all v1 requests]
+    condition_summary: [decision_type not in pump_selection,pump_validation]
+    action_summary: [mark outside known envelope, add unsupported_decision_type escalation]
+    conditions_all:
+      - path: decision_context.decision_type
+        operator: not_in
+        value: [pump_selection, pump_validation]
+    effects:
+      - kind: set_flag
+        target: outside_known_envelope
+        value: true
+      - kind: append_warning
+        value: unsupported_decision_type
+    priority: critical
+    rationale_text: V1 supports only pump selection and pump validation.
+    trace_text: Unsupported decision type detected; request moved outside known envelope.
+    status: approved
+  - rule_id: R-PUMP-DB-003
+    rule_version: 1.0.0
+    rule_name: Minimum decision context required
+    rule_layer: design_basis
+    rule_type: hard_requirement
+    rule_source: pump_context_schema
+    evidence_reference: none
+    applicability_scope: [pump_selection, pump_validation]
+    condition_summary: [minimum required fields incomplete]
+    action_summary: [mark insufficient data candidate]
+    conditions_all:
+      - path: decision_completeness.minimum_context_ready
+        operator: is_false
+    effects:
+      - kind: set_flag
+        target: insufficient_data
+        value: true
+      - kind: append_warning
+        value: minimum_context_incomplete
+    priority: critical
+    rationale_text: The engine cannot proceed without minimum normalized context.
+    trace_text: Required minimum context incomplete; decision remains blocked or insufficient.
+    status: approved
+  - rule_id: R-PUMP-DB-004
+    rule_version: 1.0.0
+    rule_name: Unknown system context allowed with review bias
+    rule_layer: design_basis
+    rule_type: context_dependency
+    rule_source: v1_design_basis_policy
+    evidence_reference: none
+    applicability_scope: [all supported decisions]
+    condition_summary: [system_function = unknown]
+    action_summary: [add system_context_missing note]
+    conditions_all:
+      - path: system_context.system_function
+        operator: eq
+        value: unknown
+    effects:
+      - kind: append_warning
+        value: system_context_missing
+    priority: normal
+    rationale_text: Missing system context does not always block v1, but it weakens the governance envelope.
+    trace_text: System context unresolved; design basis envelope remains partial.
+    status: approved
+  - rule_id: R-PUMP-SC-001
+    rule_version: 1.0.0
+    rule_name: High safety significance forces compliance review
+    rule_layer: standards_compliance
+    rule_type: review_trigger
+    rule_source: nuclear_engineering_governance_policy
+    evidence_reference: EVID-GOV-SAFETY-CLASS-001
+    applicability_scope: [high safety significance]
+    condition_summary: [safety_class = high_safety_significance]
+    action_summary: [add compliance review requirement]
+    conditions_all:
+      - path: nuclear_constraint_context.safety_class
+        operator: eq
+        value: high_safety_significance
+    effects:
+      - kind: set_flag
+        target: review_required
+        value: true
+      - kind: append_governance_note
+        value: compliance_review:high_safety_context_review
+    priority: high
+    rationale_text: High safety significance requires compliance-sensitive governance posture.
+    trace_text: High safety significance detected; compliance review obligation added.
+    status: approved
+  - rule_id: R-PUMP-SC-002
+    rule_version: 1.0.0
+    rule_name: Unknown qualification need in elevated context forces review
+    rule_layer: standards_compliance
+    rule_type: review_trigger
+    rule_source: qualification_governance_policy
+    evidence_reference: EVID-GOV-QUAL-001
+    applicability_scope: [all supported decisions]
+    condition_summary: [elevated radiation or high safety significance with unknown EQ requirement]
+    action_summary: [add unresolved qualification review requirement]
+    conditions_all:
+      - path: nuclear_constraint_context.seismic_or_eq_requirement
+        operator: in
+        value: [unknown, not_known]
+    conditions_any:
+      - path: nuclear_constraint_context.safety_class
+        operator: eq
+        value: high_safety_significance
+      - path: nuclear_constraint_context.radiation_environment
+        operator: in
+        value: [moderate, high]
+    effects:
+      - kind: set_flag
+        target: review_required
+        value: true
+      - kind: append_governance_note
+        value: compliance_review:unresolved_qualification_context
+    priority: high
+    rationale_text: Qualification-sensitive contexts cannot close autonomously when qualification needs are unresolved.
+    trace_text: Qualification-sensitive context present with unresolved EQ requirements; compliance review added.
+    status: approved
+  - rule_id: R-PUMP-SC-003
+    rule_version: 1.0.0
+    rule_name: Very low leakage tolerance creates controlled family space
+    rule_layer: standards_compliance
+    rule_type: context_dependency
+    rule_source: containment_and_leakage_governance_policy
+    evidence_reference: EVID-GOV-LEAK-001
+    applicability_scope: [all supported decisions]
+    condition_summary: [leakage_tolerance = very_low]
+    action_summary: [add containment sensitive standards flag]
+    conditions_all:
+      - path: nuclear_constraint_context.leakage_tolerance
+        operator: eq
+        value: very_low
+    effects:
+      - kind: append_warning
+        value: containment_sensitive_service
+      - kind: append_governance_note
+        value: standards_note:controlled_family_space_for_low_leakage
+    priority: normal
+    rationale_text: Very low leakage tolerance should constrain or heavily influence the allowable family space.
+    trace_text: Very low leakage tolerance detected; containment-sensitive standards flag added.
+    status: approved
+  - rule_id: R-PUMP-ED-001
+    rule_version: 1.0.0
+    rule_name: Prefer centrifugal for low-viscosity circulation
+    rule_layer: equipment_decision
+    rule_type: strong_preference
+    rule_source: internal_engineering_guideline
+    evidence_reference: EVID-PUMP-CENT-001
+    applicability_scope: [selection and validation]
+    condition_summary: [low-viscosity circulation, cooling, or transfer]
+    action_summary: [add strong support to centrifugal]
+    conditions_all:
+      - path: process_context.fluid_class
+        operator: in
+        value: [water_like, coolant_like]
+      - path: service_context.service_function
+        operator: in
+        value: [circulation, cooling_support, bulk_transfer]
+      - path: process_context.viscosity_cp
+        operator: lt
+        value: 100
+      - path: service_context.duty_profile
+        operator: in
+        value: [continuous, intermittent]
+    effects:
+      - kind: candidate_support
+        target: centrifugal_pump
+        value: strong
+        note: Centrifugal family strengthened for low-viscosity circulation or transfer service.
+    priority: normal
+    rationale_text: Low-viscosity circulation and transfer service strongly favor centrifugal family selection.
+    trace_text: Centrifugal family strengthened for low-viscosity circulation or transfer service.
+    status: approved
+  - rule_id: R-PUMP-ED-002
+    rule_version: 1.0.0
+    rule_name: Disfavor centrifugal for precision dosing
+    rule_layer: equipment_decision
+    rule_type: hard_exclusion
+    rule_source: internal_engineering_guideline
+    evidence_reference: EVID-PUMP-METER-001
+    applicability_scope: [all supported decisions]
+    condition_summary: [precision dosing or chemical injection]
+    action_summary: [exclude centrifugal]
+    conditions_any:
+      - path: service_context.duty_profile
+        operator: eq
+        value: precision_dosing
+      - path: service_context.service_function
+        operator: in
+        value: [chemical_injection, metered_dosing]
+    effects:
+      - kind: exclude_candidate
+        target: centrifugal_pump
+        note: Centrifugal family excluded for precision dosing or metered injection service.
+    priority: high
+    rationale_text: General centrifugal family is not an appropriate first-choice family for precision dosing service.
+    trace_text: Centrifugal family excluded for precision dosing or metered injection service.
+    status: approved
+  - rule_id: R-PUMP-ED-003
+    rule_version: 1.0.0
+    rule_name: Prefer diaphragm metering for dosing and injection
+    rule_layer: equipment_decision
+    rule_type: strong_preference
+    rule_source: internal_engineering_guideline
+    evidence_reference: EVID-PUMP-METER-002
+    applicability_scope: [all supported decisions]
+    condition_summary: [chemical injection or metered dosing with precision dosing duty]
+    action_summary: [add strong support to diaphragm metering]
+    conditions_all:
+      - path: service_context.service_function
+        operator: in
+        value: [chemical_injection, metered_dosing]
+      - path: service_context.duty_profile
+        operator: eq
+        value: precision_dosing
+    effects:
+      - kind: candidate_support
+        target: diaphragm_metering_pump
+        value: strong
+        note: Diaphragm metering family strongly preferred for dosing/injection service.
+    priority: high
+    rationale_text: Precision dosing and injection service strongly align with diaphragm metering family behavior.
+    trace_text: Diaphragm metering family strongly preferred for dosing/injection service.
+    status: approved
+  - rule_id: R-PUMP-ED-004
+    rule_version: 1.0.0
+    rule_name: Prefer positive displacement for higher viscosity service
+    rule_layer: equipment_decision
+    rule_type: strong_preference
+    rule_source: internal_engineering_guideline
+    evidence_reference: EVID-PUMP-PD-001
+    applicability_scope: [all supported decisions]
+    condition_summary: [viscosity >= 100 outside dosing service]
+    action_summary: [add strong support to positive displacement, reduce centrifugal support]
+    conditions_all:
+      - path: process_context.viscosity_cp
+        operator: gte
+        value: 100
+      - path: service_context.service_function
+        operator: not_in
+        value: [chemical_injection, metered_dosing]
+    effects:
+      - kind: candidate_support
+        target: positive_displacement_pump
+        value: strong
+        note: Positive-displacement family strengthened for higher-viscosity service; centrifugal support reduced.
+      - kind: candidate_support
+        target: centrifugal_pump
+        value: not_supported
+        note: Positive-displacement family strengthened for higher-viscosity service; centrifugal support reduced.
+    priority: normal
+    rationale_text: Higher-viscosity transfer service tends to favor positive-displacement pump families.
+    trace_text: Positive-displacement family strengthened for higher-viscosity service; centrifugal support reduced.
+    status: approved
+  - rule_id: R-PUMP-ED-005
+    rule_version: 1.0.0
+    rule_name: Prefer sealless for very low leakage tolerance
+    rule_layer: equipment_decision
+    rule_type: strong_preference
+    rule_source: internal_engineering_guideline
+    evidence_reference: EVID-PUMP-SEAL-001
+    applicability_scope: [all supported decisions]
+    condition_summary: [leakage_tolerance = very_low]
+    action_summary: [add strong support to sealless]
+    conditions_all:
+      - path: nuclear_constraint_context.leakage_tolerance
+        operator: eq
+        value: very_low
+    effects:
+      - kind: candidate_support
+        target: sealless_pump
+        value: strong
+        note: Sealless family strengthened due to very low leakage tolerance.
+    priority: normal
+    rationale_text: Very low leakage tolerance strongly favors sealless pump-family consideration.
+    trace_text: Sealless family strengthened due to very low leakage tolerance.
+    status: approved
+  - rule_id: R-PUMP-ED-006
+    rule_version: 1.0.0
+    rule_name: Unresolved solids context weakens unsupported families
+    rule_layer: equipment_decision
+    rule_type: context_dependency
+    rule_source: internal_engineering_guideline
+    evidence_reference: EVID-PUMP-SOLIDS-001
+    applicability_scope: [all supported decisions]
+    condition_summary: [slurry context with unknown solids]
+    action_summary: [mark insufficient data candidate, add solids context note]
+    conditions_all:
+      - path: process_context.fluid_class
+        operator: eq
+        value: slurry_or_particulate
+      - path: process_context.solids_present
+        operator: eq
+        value: unknown
+    effects:
+      - kind: set_flag
+        target: insufficient_data
+        value: true
+      - kind: append_warning
+        value: solids_context_incomplete
+    priority: high
+    rationale_text: Slurry or particulate service cannot be family-assessed safely when solids context remains unresolved.
+    trace_text: Solids-sensitive service detected without resolved solids presence; decision posture weakened.
+    status: approved
+  - rule_id: R-PUMP-ED-007
+    rule_version: 1.0.0
+    rule_name: Weak centrifugal support for borderline moderate viscosity
+    rule_layer: equipment_decision
+    rule_type: soft_preference
+    rule_source: internal_engineering_guideline
+    evidence_reference: EVID-PUMP-CENT-002
+    applicability_scope: [all supported decisions]
+    condition_summary: [moderate viscosity transfer or circulation service]
+    action_summary: [add weak support to centrifugal]
+    conditions_all:
+      - path: service_context.service_function
+        operator: in
+        value: [bulk_transfer, circulation, cooling_support]
+      - path: process_context.viscosity_cp
+        operator: gte
+        value: 100
+      - path: process_context.viscosity_cp
+        operator: lte
+        value: 300
+      - path: service_context.duty_profile
+        operator: in
+        value: [continuous, intermittent]
+    effects:
+      - kind: candidate_support
+        target: centrifugal_pump
+        value: weak
+        note: Centrifugal family retained as weak candidate in moderate-viscosity range.
+    priority: low
+    rationale_text: Some moderate-viscosity services may still retain weak centrifugal plausibility at a family-reasoning level.
+    trace_text: Centrifugal family retained as weak candidate in moderate-viscosity range.
+    status: approved
+  - rule_id: R-PUMP-QR-001
+    rule_version: 1.0.0
+    rule_name: High safety significance requires review
+    rule_layer: qualification_review
+    rule_type: review_trigger
+    rule_source: engineering_governance_policy
+    evidence_reference: EVID-GOV-SAFETY-CLASS-001
+    applicability_scope: [all supported decisions]
+    condition_summary: [safety_class = high_safety_significance]
+    action_summary: [set review required]
+    conditions_all:
+      - path: nuclear_constraint_context.safety_class
+        operator: eq
+        value: high_safety_significance
+    effects:
+      - kind: set_flag
+        target: review_required
+        value: true
+      - kind: append_governance_note
+        value: qualification_flag:high_safety_significance_case
+    priority: high
+    rationale_text: High safety significance cases require review even when a family-level technical outcome exists.
+    trace_text: Review required due to high safety significance.
+    status: approved
+  - rule_id: R-PUMP-QR-002
+    rule_version: 1.0.0
+    rule_name: Radiation context with incomplete qualification requires specialist review
+    rule_layer: qualification_review
+    rule_type: specialist_review_trigger
+    rule_source: qualification_governance_policy
+    evidence_reference: EVID-GOV-QUAL-002
+    applicability_scope: [all supported decisions]
+    condition_summary: [radiation moderate/high with unknown EQ requirement]
+    action_summary: [set specialist review required]
+    conditions_all:
+      - path: nuclear_constraint_context.radiation_environment
+        operator: in
+        value: [moderate, high]
+      - path: nuclear_constraint_context.seismic_or_eq_requirement
+        operator: in
+        value: [unknown, not_known]
+    effects:
+      - kind: set_flag
+        target: review_required
+        value: true
+      - kind: set_flag
+        target: specialist_review_required
+        value: true
+      - kind: append_governance_note
+        value: qualification_flag:radiation_qualification_context_incomplete
+    priority: critical
+    rationale_text: Radiation-relevant service with incomplete qualification context requires specialist review.
+    trace_text: Specialist review required due to unresolved qualification context in radiation environment.
+    status: approved
+  - rule_id: R-PUMP-QR-003
+    rule_version: 1.0.0
+    rule_name: Missing pressure or flow in borderline cases forces review
+    rule_layer: qualification_review
+    rule_type: review_trigger
+    rule_source: engineering_governance_policy
+    evidence_reference: none
+    applicability_scope: [all supported decisions]
+    condition_summary: [borderline technical outcome with missing flow or pressure]
+    action_summary: [set review required, add evidence gap]
+    conditions_all:
+      - path: derived.borderline_decision
+        operator: is_true
+      - path: derived.missing_flow_or_pressure
+        operator: is_true
+    effects:
+      - kind: set_flag
+        target: review_required
+        value: true
+      - kind: append_evidence_gap
+        value: missing_flow_or_pressure_context
+    priority: normal
+    rationale_text: Missing flow or pressure context can make family-level reasoning insufficiently decisive in borderline cases.
+    trace_text: Review required due to unresolved flow/pressure context in a borderline decision.
+    status: approved
+  - rule_id: R-PUMP-QR-004
+    rule_version: 1.0.0
+    rule_name: Evidence gap for containment-sensitive service
+    rule_layer: qualification_review
+    rule_type: evidence_gap_trigger
+    rule_source: evidence_governance_policy
+    evidence_reference: EVID-GOV-LEAK-001
+    applicability_scope: [all supported decisions]
+    condition_summary: [low or very low leakage with incomplete evidence support]
+    action_summary: [set review required, add containment evidence gap]
+    conditions_all:
+      - path: nuclear_constraint_context.leakage_tolerance
+        operator: in
+        value: [low, very_low]
+      - path: derived.evidence_support_incomplete
+        operator: is_true
+    effects:
+      - kind: set_flag
+        target: review_required
+        value: true
+      - kind: append_evidence_gap
+        value: containment_sensitive_evidence_incomplete
+    priority: normal
+    rationale_text: Containment-sensitive service requires stronger evidence binding in final output.
+    trace_text: Review required due to incomplete evidence package for containment-sensitive service.
+    status: approved
